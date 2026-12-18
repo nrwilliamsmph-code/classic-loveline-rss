@@ -12,6 +12,7 @@ import shutil
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from random_feed import write_random_feed
 
 SOURCE = 'https://feeds.podcastmirror.com/GIO'
 ITUNES = 'http://www.itunes.com/dtds/podcast-1.0.dtd'
@@ -180,6 +181,12 @@ def build(source_bytes, out, base_url=None, years=None):
         writer.writeheader()
         writer.writerows(audit)
     links = '\n'.join(f'<li><a href="{y}.xml">{y} RSS feed</a> ({len(groups[y])} recordings)</li>' for y in selected)
+    # Publish the shuffled archive only during a full build.
+    if years is None:
+        random_count = write_random_feed(out, selected, base_url)
+        links += f'<li><a href="random.xml">Random (shuffled archive) RSS feed</a> ({random_count} recordings)</li>'
+    else:
+        (out / 'random.xml').unlink(missing_ok=True)
     (out / 'index.html').write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Unofficial Classic Loveline index</title><h1>Classic Loveline — chronological feeds</h1><p>Unofficial date index; audio is hosted by the original providers. <a href="https://superfangiovanni.com">Original source and support</a>.</p><ul>' + links + '</ul></html>', encoding='utf-8')
     (out / 'robots.txt').write_text('User-agent: *\nDisallow: /\n', encoding='utf-8')
     print(f'Source: {len(items)} entries; {sum(map(len, groups.values()))} playable dated entries; {sum(r["status"] != "included" for r in audit)} excluded. Review {out.name}-audit.csv.')

@@ -6,6 +6,7 @@ import pathlib
 import urllib.request
 import xml.etree.ElementTree as ET
 from generate import SOURCE, parse_source, classify
+from random_feed import validate_random_feed
 
 p = argparse.ArgumentParser()
 p.add_argument('--source-file', type=pathlib.Path)
@@ -18,7 +19,7 @@ else:
     with urllib.request.urlopen(req, timeout=90) as response:
         data = response.read()
 source = {i.findtext('guid'): i for i in parse_source(data)}
-paths = sorted(args.output.glob('*.xml'))
+paths = sorted(p for p in args.output.glob('*.xml') if p.stem.isdigit())
 assert paths, 'No RSS files found'
 seen = set()
 for path in paths:
@@ -43,3 +44,5 @@ for path in paths:
     assert {i.findtext('guid') for i in entries} == expected, f'Missing or extra enclosure in {path}'
     print(f'PASS {path.name}: {len(entries)} original GUIDs and enclosures, correct dates and ordering')
 print(f'PASS: {len(seen)} total records across {len(paths)} files')
+
+validate_random_feed(args.output)
