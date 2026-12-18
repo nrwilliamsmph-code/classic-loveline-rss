@@ -1,0 +1,53 @@
+name: Refresh and publish chronological feeds
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 14 * * *'
+  push:
+    branches: [main]
+    paths:
+      - generate.py
+      - publish-years.txt
+      - .github/workflows/publish.yml
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@v5
+      - name: Build feeds
+        env:
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          args=()
+          selection=$(cat publish-years.txt)
+          if [[ "$selection" != "all" ]]; then
+            for year in $selection; do
+              [[ "$year" =~ ^[0-9]{4}$ ]] || exit 1
+              args+=(--year "$year")
+            done
+          fi
+          python3 generate.py --output feeds --base-url "$BASE_URL" "${args[@]}"
+      - name: Upload published files
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: feeds
+      - name: Deploy to Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
