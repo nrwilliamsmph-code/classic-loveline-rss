@@ -8,6 +8,7 @@ import email.utils
 import html
 import pathlib
 import re
+import shutil
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -133,6 +134,14 @@ def build(source_bytes, out, base_url=None, years=None):
         add(channel, tag('block'), 'yes')  # Not intended for podcast directories.
         if base_url:
             ET.SubElement(channel, '{'+ATOM+'}link', href=base_url.rstrip('/')+f'/{year}.xml', rel='self', type='application/rss+xml')
+        # Year-specific podcast artwork (published with the feeds).
+        cover = pathlib.Path(__file__).resolve().parent / 'artwork' / f'{year}.jpg'
+        if cover.is_file():
+            artwork_out = out / 'artwork'
+            artwork_out.mkdir(exist_ok=True)
+            shutil.copyfile(cover, artwork_out / cover.name)
+            if base_url:
+                ET.SubElement(channel, tag('image'), href=base_url.rstrip('/') + f'/artwork/{year}.jpg')
         group = sorted(groups[year], key=lambda row: (row[0], row[2]))
         for date, item, guid, header in group:
             ep = ET.SubElement(channel, 'item')
